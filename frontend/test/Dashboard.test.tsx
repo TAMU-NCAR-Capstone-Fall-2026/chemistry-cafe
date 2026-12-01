@@ -174,7 +174,7 @@ describe("Dashboard / Browse Page", () => {
     localStorage.clear();
   });
 
-  it("Renders browse page title, subtitle, and families list", async () => {
+  it("Renders browse page title, subtitle, and defaults to verified mechanisms", async () => {
     render(
       <AuthProvider>
         <CustomThemeProvider>
@@ -190,7 +190,7 @@ describe("Dashboard / Browse Page", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Tropospheric Family")).toBeTruthy();
-      expect(screen.getByText("Stratospheric Halogens")).toBeTruthy();
+      expect(screen.queryByText("Stratospheric Halogens")).toBeFalsy();
     });
   });
 
@@ -218,7 +218,7 @@ describe("Dashboard / Browse Page", () => {
     render(
       <AuthProvider>
         <CustomThemeProvider>
-          <MemoryRouter initialEntries={["/"]}>
+          <MemoryRouter initialEntries={["/?view=all"]}>
             <Dashboard />
           </MemoryRouter>
         </CustomThemeProvider>

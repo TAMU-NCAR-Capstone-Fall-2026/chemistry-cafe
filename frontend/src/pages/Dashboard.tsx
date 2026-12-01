@@ -69,7 +69,7 @@ export const Dashboard: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   // URL State
-  const viewParam = searchParams.get("view") || "all";
+  const viewParam = searchParams.get("view") || "verified";
   const queryParam = searchParams.get("q") || "";
   const speciesParam = searchParams.get("species") || "";
   const reactionTypeParam = searchParams.get("reactionType") || "";
@@ -183,7 +183,7 @@ export const Dashboard: React.FC = () => {
           if (!isUserFamily(family)) return null;
         } else if (viewParam === "verified") {
           // Keep only verified mechanisms
-          const verifiedMechanisms = family.mechanisms.filter(
+          const verifiedMechanisms = (family.mechanisms ?? []).filter(
             (m) => getMechanismVerification(m).isVerified,
           );
           if (verifiedMechanisms.length === 0) return null;
@@ -549,7 +549,7 @@ export const Dashboard: React.FC = () => {
             }}
           />
 
-          {/* 3-way View Switch: Verified (default once ready), All, Mine */}
+          {/* 3-way View Switch: Verified (default), All, Mine */}
           <ToggleButtonGroup
             value={viewParam}
             exclusive

@@ -43,18 +43,79 @@ public static class DbInitializer
             owner.FirstName = "NCAR";
         }
 
+        var seededFamilies = new List<Family>();
         foreach (var seedFamily in root.Families)
         {
-            context.Families.Add(BuildFamily(seedFamily, owner));
+            var family = BuildFamily(seedFamily, owner);
+            seededFamilies.Add(family);
+            context.Families.Add(family);
         }
 
         context.SaveChanges();
 
         // With the families and versions saved in the database,
         // now CurrentVersion can be set without a circular dependency error.
-        foreach (var family in context.Families.Include(family => family.Versions))
+        foreach (var family in seededFamilies)
         {
             family.CurrentVersion = family.Versions.First();
+        }
+
+        context.SaveChanges();
+
+        // Create an initial verified version snapshot for every seeded mechanism.
+        var now = DateTime.UtcNow;
+        var dateStr = now.ToString("yyyy-MM-dd");
+        var verifierDisplayName = owner.GetDisplayName();
+
+        foreach (var family in seededFamilies)
+        {
+            var currentVersion = family.CurrentVersion;
+            if (currentVersion is null)
+            {
+                continue;
+            }
+
+            foreach (var mechanism in family.Mechanisms.ToList())
+            {
+                var verifiedName = $"{family.Name}-{mechanism.Name}-{dateStr}";
+                var (frozenVersion, speciesMap, phaseMap, reactionMap) = currentVersion.CloneSnapshot(now);
+
+                var verifiedMechanism = mechanism.CloneForSnapshot(
+                    frozenVersion,
+                    verifiedName,
+                    now,
+                    verifierDisplayName,
+                    speciesMap,
+                    phaseMap,
+                    reactionMap);
+
+                var verifiedVersion = new VerifiedMechanismVersion
+                {
+                    Id = Guid.NewGuid(),
+                    FamilyId = family.Id,
+                    FamilyVersionId = frozenVersion.Id,
+                    FamilyVersion = frozenVersion,
+                    SourceMechanismId = mechanism.Id,
+                    MechanismId = verifiedMechanism.Id,
+                    Mechanism = verifiedMechanism,
+                    Name = verifiedName,
+                    Notes = "Initial seeded verified version",
+                    VerifiedDate = now,
+                    VerifierId = owner.Id,
+                    Verifier = owner,
+                    IsDeprecated = false,
+                    IsArchived = false,
+                };
+
+                mechanism.UpdatedDate = now;
+                mechanism.Verified = true;
+                mechanism.VerifiedDate = now;
+                mechanism.VerifiedBy = verifierDisplayName;
+
+                context.FamilyVersions.Add(frozenVersion);
+                context.Mechanisms.Add(verifiedMechanism);
+                context.VerifiedMechanismVersions.Add(verifiedVersion);
+            }
         }
 
         context.SaveChanges();
