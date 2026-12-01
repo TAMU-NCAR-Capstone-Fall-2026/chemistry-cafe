@@ -33,7 +33,7 @@ namespace ChemistryCafeAPI.Controllers
         }
 
         // GET: api/Users/id/5
-        [AllowAnonymous]
+        [Authorize(Roles = nameof(Role.Admin))]
         [HttpGet("id/{id}")]
         public async Task<ActionResult<User>> GetUserById(Guid id)
         {
@@ -47,7 +47,7 @@ namespace ChemistryCafeAPI.Controllers
         }
 
         // GET: api/Users/email/user@email.com
-        [AllowAnonymous]
+        [Authorize(Roles = nameof(Role.Admin))]
         [HttpGet("email/{email}")]
         public async Task<ActionResult<User>> GetUser(string email)
         {

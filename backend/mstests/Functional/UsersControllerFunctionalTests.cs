@@ -30,16 +30,44 @@ namespace ChemistryCafeAPI.Tests.Functional
         }
 
         [TestMethod]
-        public async Task GetUserById_Anonymous_IsAllowed()
+        public async Task GetUserById_Anonymous_ReturnsUnauthorized()
         {
             var response = await AnonymousClient.GetAsync($"/api/users/id/{TestWebApplicationFactory.TestUserId}");
+            Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        [TestMethod]
+        public async Task GetUserById_NonAdmin_ReturnsForbidden()
+        {
+            var response = await CreateClientWithRole(Role.None).GetAsync($"/api/users/id/{TestWebApplicationFactory.TestUserId}");
+            Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+
+        [TestMethod]
+        public async Task GetUserById_Admin_IsAllowed()
+        {
+            var response = await CreateClientWithRole(Role.Admin).GetAsync($"/api/users/id/{TestWebApplicationFactory.TestUserId}");
             Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         }
 
         [TestMethod]
-        public async Task GetUserByEmail_Anonymous_IsAllowed()
+        public async Task GetUserByEmail_Anonymous_ReturnsUnauthorized()
         {
             var response = await AnonymousClient.GetAsync("/api/users/email/testuser@example.com");
+            Assert.AreEqual(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        [TestMethod]
+        public async Task GetUserByEmail_NonAdmin_ReturnsForbidden()
+        {
+            var response = await CreateClientWithRole(Role.None).GetAsync("/api/users/email/testuser@example.com");
+            Assert.AreEqual(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+
+        [TestMethod]
+        public async Task GetUserByEmail_Admin_IsAllowed()
+        {
+            var response = await CreateClientWithRole(Role.Admin).GetAsync("/api/users/email/testuser@example.com");
             Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         }
 
