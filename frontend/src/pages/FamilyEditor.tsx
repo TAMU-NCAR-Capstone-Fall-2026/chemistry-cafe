@@ -52,6 +52,11 @@ import { ReactionsView } from "../components/familyEditor/ReactionsView";
 import { SpeciesView } from "../components/familyEditor/SpeciesView";
 import { ContributorsView } from "../components/familyEditor/ContributorsView";
 import { HistoryView } from "../components/familyEditor/HistoryView";
+import { CompareView } from "../components/familyEditor/CompareView";
+import {
+  buildCompareUrl,
+  parseCompareUrlParams,
+} from "../helpers/mechanismComparison";
 import {
   EditorSection,
   FamilyValidationProvider,
@@ -70,6 +75,7 @@ export type ActiveView =
   | { type: "species" }
   | { type: "phases" }
   | { type: "history" }
+  | { type: "compare" }
   | { type: "mechanism"; mechanismId: UUID };
 
 const FamilyEditor = () => {
@@ -131,12 +137,17 @@ const FamilyEditor = () => {
     const queryId = params.get("id");
     const queryVersionId = params.get("versionId");
     const queryMechanismId = params.get("mechanismId");
+    const queryTab = params.get("tab");
     const selectedEditorFamilyId = localStorage.getItem(
       "selectedEditorFamilyId",
     );
     const targetIdentifier = queryId || familyId || selectedEditorFamilyId;
 
     const selectMechanismIfStored = (fam: Family) => {
+      if (queryTab === "compare") {
+        setSelectedView({ type: "compare" });
+        return;
+      }
       const targetMechId =
         queryMechanismId || localStorage.getItem("selectedEditorMechanismId");
       if (targetMechId && fam.mechanisms) {
@@ -1015,6 +1026,36 @@ const FamilyEditor = () => {
                     size="small"
                     variant="outlined"
                     onClick={() => {
+                      if (!family || !versionIdParam) return;
+                      const snapshotMech =
+                        currentMechanism || family.mechanisms?.[0];
+                      const sourceMechId =
+                        snapshotMech?.sourceObjectId ||
+                        localStorage.getItem("selectedEditorMechanismId") ||
+                        undefined;
+                      const compareUrl = buildCompareUrl({
+                        a: {
+                          familyId: family.id,
+                          mechanismId: snapshotMech?.id,
+                          versionId: versionIdParam,
+                        },
+                        b: {
+                          familyId: family.id,
+                          mechanismId: sourceMechId,
+                        },
+                      });
+                      navigate(compareUrl);
+                    }}
+                    data-testid="snapshot-compare-button"
+                    sx={{ textTransform: "none" }}
+                  >
+                    Compare with current
+                  </Button>
+                  <Button
+                    color="inherit"
+                    size="small"
+                    variant="outlined"
+                    onClick={() => {
                       const storedMechId = localStorage.getItem(
                         "selectedEditorMechanismId",
                       );
@@ -1172,16 +1213,27 @@ const FamilyEditor = () => {
                 />
 
                 {/* History */}
-                {family.isInDatabase && (isOwner || isContributor || isAdmin) && (
-                  <SidebarItem
-                    label="History"
-                    isSelected={selectedView.type === "history"}
-                    onClick={() => {
-                      setSelectedView({ type: "history" });
-                    }}
-                    testId="family-history-tab"
-                  />
-                )}
+                {family.isInDatabase &&
+                  (isOwner || isContributor || isAdmin) && (
+                    <SidebarItem
+                      label="History"
+                      isSelected={selectedView.type === "history"}
+                      onClick={() => {
+                        setSelectedView({ type: "history" });
+                      }}
+                      testId="family-history-tab"
+                    />
+                  )}
+
+                {/* Compare */}
+                <SidebarItem
+                  label="Compare"
+                  isSelected={selectedView.type === "compare"}
+                  onClick={() => {
+                    setSelectedView({ type: "compare" });
+                  }}
+                  testId="family-compare-tab"
+                />
 
                 {/* MECHANISM Section Header */}
                 <Box
@@ -1315,6 +1367,12 @@ const FamilyEditor = () => {
                 )}
                 {selectedView.type === "history" && (
                   <HistoryView family={family} />
+                )}
+                {selectedView.type === "compare" && (
+                  <CompareView
+                    currentFamily={family}
+                    initialParams={parseCompareUrlParams(location.search)}
+                  />
                 )}
                 {selectedView.type === "mechanism" &&
                   (currentMechanism ? (
@@ -1495,6 +1553,7 @@ export {
   SpeciesView,
   ContributorsView,
   HistoryView,
+  CompareView,
 };
 
 export default FamilyEditor;

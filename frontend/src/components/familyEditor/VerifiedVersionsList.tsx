@@ -48,12 +48,14 @@ import {
 import { VerifyMechanismModal } from "../modals/VerifyMechanismModal";
 import { DeprecateMechanismModal } from "../modals/DeprecateMechanismModal";
 import { ConfirmActionModal } from "../modals/ConfirmActionModal";
+import { buildCompareUrl } from "../../helpers/mechanismComparison";
 
 export type VerifiedVersionsListProps = {
   family: Family;
   mechanism: Mechanism;
   onUpdateFamily?: (updatedFamily: Family) => void;
   onViewVersion?: (version: VerifiedMechanismVersion) => void;
+  onCompareVersion?: (version: VerifiedMechanismVersion) => void;
   onStartFromVersion?: (version: VerifiedMechanismVersion) => void;
   readOnly?: boolean;
 };
@@ -63,6 +65,7 @@ export const VerifiedVersionsList: React.FC<VerifiedVersionsListProps> = ({
   mechanism,
   onUpdateFamily,
   onViewVersion,
+  onCompareVersion,
   onStartFromVersion,
   readOnly,
 }) => {
@@ -243,6 +246,26 @@ export const VerifiedVersionsList: React.FC<VerifiedVersionsListProps> = ({
     window.location.assign(
       `/editor?id=${family.id}&versionId=${v.familyVersionId}&mechanismId=${v.mechanismId}&returnTo=${returnTo}`,
     );
+  };
+
+  const handleCompare = (v: VerifiedMechanismVersion) => {
+    if (onCompareVersion) {
+      onCompareVersion(v);
+      return;
+    }
+    const sourceMechId = v.sourceMechanismId || mechanism.id;
+    const compareUrl = buildCompareUrl({
+      a: {
+        familyId: family.id,
+        mechanismId: v.mechanismId,
+        versionId: v.familyVersionId,
+      },
+      b: {
+        familyId: family.id,
+        mechanismId: sourceMechId,
+      },
+    });
+    window.location.assign(compareUrl);
   };
 
   const handleStartFromVersion = async (v: VerifiedMechanismVersion) => {
@@ -496,6 +519,16 @@ export const VerifiedVersionsList: React.FC<VerifiedVersionsListProps> = ({
                       onClick={() => handleView(v)}
                     >
                       View
+                    </Button>
+
+                    <Button
+                      variant="text"
+                      size="small"
+                      color="primary"
+                      onClick={() => handleCompare(v)}
+                      data-testid={`compare-version-${v.id}`}
+                    >
+                      Compare
                     </Button>
 
                     <Button

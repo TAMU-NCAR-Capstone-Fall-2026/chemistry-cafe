@@ -203,6 +203,12 @@ describe("Family Editor Page", () => {
       expect(screen.getByTestId("family-name-input-general-info")).toBeTruthy();
     });
 
+    // Click Compare tab
+    fireEvent.click(screen.getByTestId("family-compare-tab"));
+    await waitFor(() => {
+      expect(screen.getByTestId("compare-view")).toBeTruthy();
+    });
+
     // Click Mechanism item
     fireEvent.click(screen.getByTestId("mechanism-item-mech-1"));
     await waitFor(() => {
@@ -348,6 +354,15 @@ describe("Family Editor Page", () => {
           config: { headers: new AxiosHeaders() },
         } as AxiosResponse);
       }
+      if (url.includes("/families?expand=true")) {
+        return Promise.resolve({
+          data: [versionSnapshotFamily],
+          status: 200,
+          statusText: "OK",
+          headers: {},
+          config: { headers: new AxiosHeaders() },
+        } as AxiosResponse);
+      }
       return Promise.resolve({
         data: versionSnapshotFamily,
         status: 200,
@@ -384,6 +399,12 @@ describe("Family Editor Page", () => {
       expect(screen.getByText("Test-Verified-V1 Info")).toBeTruthy();
     });
     expect(screen.queryByText("Mechanism not found.")).toBeNull();
+
+    // Clicking "Compare with current" in the snapshot banner opens CompareView
+    fireEvent.click(screen.getByTestId("snapshot-compare-button"));
+    await waitFor(() => {
+      expect(screen.getByTestId("compare-view")).toBeTruthy();
+    });
   });
 
   it("Supports keyboard navigation on SidebarItem using Enter and Space keys", async () => {
@@ -601,7 +622,9 @@ describe("Family Editor Page", () => {
     });
 
     const noteInput = screen.getByTestId("save-note-input");
-    fireEvent.change(noteInput, { target: { value: "Added reaction parameters" } });
+    fireEvent.change(noteInput, {
+      target: { value: "Added reaction parameters" },
+    });
 
     const saveSpy = vi
       .spyOn(backendInteractions, "saveFamilyChanges")
