@@ -2,15 +2,19 @@ import { useState } from "react";
 import { Button } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
+import HistoryIcon from "@mui/icons-material/History";
 import { ConfirmActionModal } from "../modals/ConfirmActionModal";
 
 /** Opens the editor of the one selected row. */
 export const EditSelectedButton = ({
   onClick,
   testId,
+  disabled,
 }: {
   onClick: () => void;
   testId: string;
+  /** True when the selection is not exactly one row. */
+  disabled?: boolean;
 }) => (
   <Button
     size="small"
@@ -18,8 +22,32 @@ export const EditSelectedButton = ({
     startIcon={<EditIcon />}
     data-testid={testId}
     onClick={onClick}
+    disabled={disabled}
   >
     Edit
+  </Button>
+);
+
+/** Opens the history modal of the one selected row. */
+export const HistorySelectedButton = ({
+  onClick,
+  testId,
+  disabled,
+}: {
+  onClick: () => void;
+  testId?: string;
+  /** True when the selection is not exactly one row. */
+  disabled?: boolean;
+}) => (
+  <Button
+    size="small"
+    variant="outlined"
+    startIcon={<HistoryIcon />}
+    data-testid={testId ?? "history-selected-button"}
+    onClick={onClick}
+    disabled={disabled}
+  >
+    History
   </Button>
 );
 
@@ -28,11 +56,14 @@ export const DeleteSelectedButton = ({
   message,
   onDelete,
   testId,
+  disabled,
 }: {
   /** Tells the user what the deletion removes. */
   message: string;
   onDelete: () => void;
   testId: string;
+  /** True when no rows are selected. */
+  disabled?: boolean;
 }) => {
   const [confirmOpen, setConfirmOpen] = useState<boolean>(false);
 
@@ -45,6 +76,7 @@ export const DeleteSelectedButton = ({
         startIcon={<DeleteIcon />}
         data-testid={testId}
         onClick={() => setConfirmOpen(true)}
+        disabled={disabled}
       >
         Delete
       </Button>

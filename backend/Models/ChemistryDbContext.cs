@@ -3,12 +3,25 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Pomelo.EntityFrameworkCore.MySql.Scaffolding.Internal;
 
 namespace ChemistryCafeAPI.Models;
 
 public partial class ChemistryDbContext : DbContext
 {
+    /// <summary>
+    /// Compares the content of an OtherProperties dictionary. Without it, EF
+    /// compares the dictionary by reference, and it writes the column on each
+    /// save that assigns a new dictionary, also when the content is the same.
+    /// </summary>
+    private static readonly ValueComparer<Dictionary<string, JsonElement>?> OtherPropertiesComparer = new(
+        (a, b) => PropertyComparisonHelper.AreEqual(a, b),
+        // AreEqual treats null and empty as equal, and 1 and 1.0 as equal, so
+        // the hash uses only the count.
+        v => v == null ? 0 : v.Count,
+        v => PropertyComparisonHelper.CloneDictionary(v));
+
     public ChemistryDbContext(DbContextOptions<ChemistryDbContext> options)
         : base(options)
     {
@@ -26,6 +39,8 @@ public partial class ChemistryDbContext : DbContext
     public virtual DbSet<Product> Products { get; set; }
     public virtual DbSet<FamilyContributor> FamilyContributors { get; set; }
     public virtual DbSet<VerifiedMechanismVersion> VerifiedMechanismVersions { get; set; }
+    public virtual DbSet<ChangeSet> ChangeSets { get; set; }
+    public virtual DbSet<ChangeEntry> ChangeEntries { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -78,7 +93,8 @@ public partial class ChemistryDbContext : DbContext
             .Property(s => s.OtherProperties)
             .HasConversion(
                 v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                v => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(v, (JsonSerializerOptions?)null) ?? new Dictionary<string, JsonElement>());
+                v => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(v, (JsonSerializerOptions?)null) ?? new Dictionary<string, JsonElement>(),
+                OtherPropertiesComparer);
 
         modelBuilder.Entity<Species>()
             .HasOne(s => s.FamilyVersion)
@@ -91,7 +107,8 @@ public partial class ChemistryDbContext : DbContext
             .Property(s => s.OtherProperties)
             .HasConversion(
                 v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                v => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(v, (JsonSerializerOptions?)null) ?? new Dictionary<string, JsonElement>());
+                v => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(v, (JsonSerializerOptions?)null) ?? new Dictionary<string, JsonElement>(),
+                OtherPropertiesComparer);
         
         modelBuilder.Entity<Reaction>()
             .HasOne(r => r.FamilyVersion)
@@ -223,7 +240,8 @@ public partial class ChemistryDbContext : DbContext
             .Property(s => s.OtherProperties)
             .HasConversion(
                 v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                v => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(v, (JsonSerializerOptions?)null) ?? new Dictionary<string, JsonElement>());
+                v => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(v, (JsonSerializerOptions?)null) ?? new Dictionary<string, JsonElement>(),
+                OtherPropertiesComparer);
         
         modelBuilder.Entity<Mechanism>()
             .HasOne(m => m.Family)
@@ -257,7 +275,8 @@ public partial class ChemistryDbContext : DbContext
             .Property(s => s.OtherProperties)
             .HasConversion(
                 v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                v => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(v, (JsonSerializerOptions?)null) ?? new Dictionary<string, JsonElement>());
+                v => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(v, (JsonSerializerOptions?)null) ?? new Dictionary<string, JsonElement>(),
+                OtherPropertiesComparer);
         
         modelBuilder.Entity<Phase>()
             .HasMany(p => p.Species)
@@ -316,6 +335,40 @@ public partial class ChemistryDbContext : DbContext
             .WithMany()
             .HasForeignKey(v => v.ArchivedById)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // Configure ChangeSet
+        modelBuilder.Entity<ChangeSet>()
+            .HasOne(cs => cs.Family)
+            .WithMany()
+            .HasForeignKey(cs => cs.FamilyId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ChangeSet>()
+            .HasOne(cs => cs.User)
+            .WithMany()
+            .HasForeignKey(cs => cs.UserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<ChangeSet>()
+            .HasIndex(cs => new { cs.FamilyId, cs.Timestamp });
+
+        // Configure ChangeEntry
+        modelBuilder.Entity<ChangeEntry>()
+            .HasOne(ce => ce.ChangeSet)
+            .WithMany(cs => cs.Entries)
+            .HasForeignKey(ce => ce.ChangeSetId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ChangeEntry>()
+            .Property(ce => ce.TargetType)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<ChangeEntry>()
+            .Property(ce => ce.Action)
+            .HasConversion<string>();
+
+        modelBuilder.Entity<ChangeEntry>()
+            .HasIndex(ce => new { ce.TargetType, ce.TargetId });
     }
 
     /// <summary>
